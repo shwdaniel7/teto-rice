@@ -29,7 +29,7 @@
       default_session = {
         command = lib.concatStringsSep " " [
           "${pkgs.tuigreet}/bin/tuigreet --time --remember --remember-session"
-          "--greeting 'oi, hikki' --asterisks --window-padding 2"
+          "--greeting 'oi, shwdaniel7' --asterisks --window-padding 2"
           "--theme 'border=red;text=white;prompt=red;time=red;action=gray;button=red;container=black;input=white'"
           "--cmd niri-session"
         ];
@@ -68,9 +68,9 @@
   services.gnome.gnome-keyring.enable = true;
 
   # Usuário
-  users.users."hikki" = { # troque pelo seu usuario
+  users.users."shwdaniel7" = { # troque pelo seu usuario
     isNormalUser = true;
-    description = "hikki";
+    description = "shwdaniel7";
     extraGroups = [ "networkmanager" "wheel" "video" "audio" ];
     shell = pkgs.fish; # shell padrão (mude para pkgs.bash se não gostar)
     packages = with pkgs; [ ];
