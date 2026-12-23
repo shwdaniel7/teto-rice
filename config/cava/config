@@ -1,0 +1,16 @@
+[general]
+framerate = 30
+bar_width = 2
+bar_spacing = 1
+sleep_timer = 5
+
+[color]
+background = '#12121a'
+gradient = 1
+gradient_color_1 = '#5a1a20'
+gradient_color_2 = '#d9201f'
+gradient_color_3 = '#ee5a50'
+gradient_color_4 = '#f8d8d0'
+
+[smoothing]
+noise_reduction = 70

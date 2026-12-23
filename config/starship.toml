@@ -1,0 +1,27 @@
+add_newline = true
+format = """$directory$git_branch$git_status$nix_shell$cmd_duration$character"""
+
+[character]
+success_symbol = "[❯](bold #d9201f)"
+error_symbol = "[✗](bold #d9201f)"
+
+[directory]
+style = "bold #d8d0d4"
+truncation_length = 3
+
+[git_branch]
+symbol = ""
+format = "[/ $branch ]($style)"
+style = "#a08a5b"
+
+[git_status]
+style = "#d9201f"
+
+[nix_shell]
+format = "[/ nix ]($style)"
+style = "#948697"
+
+[cmd_duration]
+min_time = 3000
+format = "[$duration ]($style)"
+style = "#6d6272"

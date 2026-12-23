@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Troca o wallpaper. Pasta: ~/Imagens/wallpapers teto (basta jogar imagens la)
+# uso: teto-wall [menu|proximo|anterior|aleatorio|restaurar|ARQUIVO]
+set -u
+export PATH="$HOME/.local/share/teto-ferramentas/bin:$PATH"
+pasta="${TETO_WALLS:-$HOME/Imagens/wallpapers teto}"
+cache="$HOME/.cache/teto"; estado="$cache/atual"
+mkdir -p "$cache/mini"
+
+shopt -s nullglob nocaseglob
+fotos=("$pasta"/*.{jpg,jpeg,png,webp})
+shopt -u nullglob nocaseglob
+[ ${#fotos[@]} -gt 0 ] || { notify-send -a wallpaper "Nenhuma imagem" "Coloque imagens em $pasta"; exit 1; }
+mapfile -t fotos < <(printf '%s\n' "${fotos[@]}" | sort)
+atual=$(cat "$estado" 2>/dev/null)
+
+indice=-1
+for i in "${!fotos[@]}"; do [ "${fotos[$i]}" = "$atual" ] && indice=$i; done
+n=${#fotos[@]}
+
+chave() { printf '%s' "$1$(stat -c %Y "$1")" | md5sum | cut -c1-16; }
+
+menu() {
+  for f in "${fotos[@]}"; do
+    m="$cache/mini/$(chave "$f").png"
+    [ -s "$m" ] || magick "$f[0]" -resize 240x135^ -gravity center -extent 240x135 "$m"
+    nome=$(basename "${f%.*}"); [ "$f" = "$atual" ] && nome="$nome  (atual)"
+    printf '%s\0icon\x1f%s\n' "$nome" "$m"
+  done | fuzzel --dmenu --index --prompt "wallpaper › " --lines "$((n < 5 ? n : 5))" --width 42 --line-height 72
+}
+
+transicao=(--transition-type wipe --transition-angle 30 --transition-duration 0.7 --transition-fps 60)
+case "${1:-menu}" in
+  menu)      i=$(menu) || exit 0; [ -n "$i" ] && [ "$i" -ge 0 ] || exit 0; alvo=${fotos[$i]} ;;
+  proximo)   alvo=${fotos[$(( (indice + 1) % n ))]} ;;
+  anterior)  alvo=${fotos[$(( (indice - 1 + n) % n ))]} ;;
+  aleatorio) i=$((RANDOM % n)); [ $i -eq $indice ] && i=$(( (i + 1) % n )); alvo=${fotos[$i]} ;;
+  restaurar) alvo="$atual"; [ -f "$alvo" ] || alvo=${fotos[0]}; transicao=(--transition-type none) ;;
+  *)         alvo=$(realpath -- "$1"); [ -f "$alvo" ] || { echo "nao achei: $1" >&2; exit 1; } ;;
+esac
+
+for _ in $(seq 50); do awww query >/dev/null 2>&1 && break; sleep 0.1; done
+awww img "$alvo" "${transicao[@]}" || exit 1
+printf '%s' "$alvo" > "$estado"
+
+# mesma arte, escurecida, na tela de bloqueio
+b="$cache/bloqueio-$(chave "$alvo").png"
+if [ ! -s "$b" ]; then
+  magick "$alvo[0]" -resize 1366x768^ -gravity center -extent 1366x768 -modulate 55,90 "$b.tmp.png" && mv "$b.tmp.png" "$b"
+fi
+ln -sfn "$b" "$cache/bloqueio.png"
+
+# nova aba do Firefox (vale na proxima vez que ele abrir)
+for p in "$HOME"/.config/mozilla/firefox/*/chrome; do
+  [ -f "$p/papel.jpg" ] && magick "$alvo[0]" -resize 1366x768^ -gravity center -extent 1366x768 -quality 90 "$p/papel.jpg"
+done
+exit 0

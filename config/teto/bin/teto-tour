@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Grava um tour automatico do rice. Nao mexa no mouse/teclado enquanto roda.
+# uso: teto-tour [--ensaio]   (ensaio = faz tudo sem gravar)
+#      TETO_VIDEO=<id do youtube> teto-tour
+set -u
+export PATH="$HOME/.config/teto/bin:$HOME/.local/share/teto-ferramentas/bin:$PATH"
+video="${TETO_VIDEO:-5T5q11aJb_4}"
+gravar=1; [ "${1:-}" = --ensaio ] && gravar=0
+videos=$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Vídeos"); mkdir -p "$videos"
+saida="$videos/rice-teto-$(date +%Y-%m-%d_%H-%M-%S).mp4"
+tmp="$XDG_RUNTIME_DIR/teto-tour"; mkdir -p "$tmp"
+perfil="$HOME/.cache/teto/firefox-tour"
+origem=$(ls -d "$HOME"/.config/mozilla/firefox/*.default 2>/dev/null | head -1)
+rec=""; wall_antes=$(cat "$HOME/.cache/teto/atual" 2>/dev/null)
+
+n() { niri msg action "$@" >/dev/null 2>&1; }
+pids() { for p in /proc/[0-9]*; do [ "$(cat "$p/comm" 2>/dev/null)" = "$1" ] && echo "${p#/proc/}"; done; }
+ids() { niri msg windows | awk '/^Window ID/{gsub(/[^0-9]/,"",$3); id=$3} /App ID: "teto-tour/{print id}'; }
+id_de() { niri msg windows | awk -v c="App ID: \"teto-tour-$1\"" '/^Window ID/{gsub(/[^0-9]/,"",$3); id=$3} index($0,c){print id; exit}'; }
+abre() { # classe comando...   espera a janela aparecer
+  local c="teto-tour-$1" i; shift
+  n spawn -- "$@"
+  for i in $(seq 150); do niri msg windows | grep -q "App ID: \"$c\"" && return; sleep 0.1; done
+}
+tecla() { wtype "$@"; }
+digita() { wtype -d "${2:-45}" -- "$1"; }
+cmd() { digita "$1"; sleep 0.25; tecla -k Return; }
+legenda() { notify-send -a teto-legenda -t "${3:-2600}" "$1" "${2:-}"; }
+mouse() { # dx dy passos: movimento suave
+  local s=${3:-25} i; for i in $(seq "$s"); do wlrctl pointer move $(( $1 / s )) $(( $2 / s )); sleep 0.008; done; }
+
+limpa() {
+  trap - EXIT INT TERM
+  [ -n "$rec" ] && kill -INT "$rec" 2>/dev/null && wait "$rec" 2>/dev/null
+  niri msg overview-state | grep -q 'is open' && n close-overview
+  for i in $(ids); do n close-window --id "$i"; done
+  makoctl mode -r tour >/dev/null 2>&1
+  [ -f "$wall_antes" ] && teto-wall "$wall_antes"
+  n focus-workspace "$ws0"
+}
+ws0=$(niri msg workspaces | awk '/\*/{print $2; exit}')
+trap limpa EXIT; trap 'exit 1' INT TERM
+
+# --- preparo (fora da gravacao) ---
+rm -rf "$perfil"/sessionstore* "$perfil"/sessionCheckpoints.json
+mkdir -p "$perfil/chrome" "$perfil/extensions"
+cp "$origem"/chrome/* "$perfil/chrome/"; cp "$origem/user.js" "$perfil/user.js"
+cp "$origem"/extensions/{uBlock0@raymondhill.net,langpack-pt-BR@firefox.mozilla.org}.xpi "$perfil/extensions/" 2>/dev/null
+cat >> "$perfil/user.js" <<'P'
+user_pref("extensions.autoDisableScopes", 0);
+user_pref("extensions.enabledScopes", 15);
+user_pref("intl.locale.requested", "pt-BR");
+user_pref("media.autoplay.default", 0);
+user_pref("media.autoplay.blocking_policy", 0);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("termsofuse.bypassNotification", true);
+user_pref("browser.toolbars.bookmarks.visibility", "never");
+user_pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+user_pref("browser.newtabpage.activity-stream.feeds.topsites", false);
+user_pref("browser.sessionstore.resume_from_crash", false);
+P
+cat >> "$perfil/chrome/userContent.css" <<'P'
+@-moz-document domain("youtube.com") { ytd-popup-container, tp-yt-paper-toast { display: none !important; } }
+P
+makoctl dismiss -a; makoctl mode -a tour >/dev/null 2>&1   # so passam os avisos do tour
+[ -z "${TETO_WALL_INICIAL:-}" ] || teto-wall "$TETO_WALL_INICIAL"   # opcional
+# workspace A = o ultimo, vazio
+ultimo=$(niri msg workspaces | awk '/^ /{x=$NF} END{print x}')
+n focus-workspace "$ultimo"
+wlrctl pointer move 3000 3000; sleep 1.5
+
+B="$HOME/.local/share/teto-ferramentas/bin"
+# btop ja aberto num workspace; o clipe no de baixo (assim o overview nao mostra suas janelas)
+abre btop kitty --class teto-tour-btop "$B/btop"; sleep 0.5; n set-column-width 100%
+n focus-workspace-down; sleep 0.8
+# abre vazio e espera o uBlock carregar os filtros; so entao vai ao clipe (senao entra anuncio)
+abre firefox firefox --no-remote --profile "$perfil" --name teto-tour-firefox about:home; sleep 9
+tecla -M ctrl l -m ctrl; sleep 0.3; digita "https://www.youtube.com/watch?v=$video" 10; tecla -k Return
+for _ in $(seq 200); do niri msg windows | grep -q 'Title: .*YouTube' && break; sleep 0.1; done
+sleep 7
+tecla k; sleep 0.6; tecla 0; sleep 1.5   # pausa e volta ao comeco
+
+if [ $gravar = 1 ]; then
+  fonte="$(wpctl inspect @DEFAULT_AUDIO_SINK@ | awk -F'"' '/node.name/{print $2}').monitor"
+  wf-recorder -y -f "$saida" -r 60 -c h264_vaapi -d /dev/dri/renderD128 \
+    -F 'scale_vaapi=format=nv12:out_range=limited:out_color_matrix=bt709' -p qp=21 --audio="$fonte" -C aac -P b=192k > "$tmp/gravador.log" 2>&1 &
+  rec=$!; sleep 4
+  kill -0 "$rec" 2>/dev/null || { cat "$tmp/gravador.log" >&2; rec=""; exit 1; }
+fi
+tecla k; sleep 1.8   # play: o video final comeca aqui
+
+# --- 1. cava ao lado do clipe ---
+abre cava kitty --class teto-tour-cava "$B/cava"; sleep 3.2
+
+# --- 2. terminal embaixo do cava ---
+abre term kitty --class teto-tour-term
+n consume-or-expel-window-left; n set-window-height --id "$(id_de cava)" 28%; sleep 1.4
+cmd fastfetch; sleep 1.7
+digita 'clear; teto diz oi, bem-vindo ao meu rice' 22; tecla -k Return; sleep 1.5
+
+# --- 3. colunas e janelas ---
+n move-column-left; sleep 0.65; n move-column-right; sleep 0.65
+n move-window-up; sleep 0.6; n move-window-down; sleep 0.6
+
+# --- 4. launcher e avisos ---
+legenda "Mod+D" "launcher" 1500
+n spawn -- fuzzel; sleep 0.8; tecla -k Down; sleep 0.15; tecla -k Down; sleep 0.15; digita fire 70; sleep 0.7; tecla -k Escape; sleep 0.3
+for _ in 1 2 3; do teto-osd vol-; sleep 0.1; done; for _ in 1 2 3; do teto-osd vol+; sleep 0.1; done
+for _ in 1 2 3; do teto-osd luz-; sleep 0.1; done; for _ in 1 2 3; do teto-osd luz+; sleep 0.1; done
+notify-send -a teto -t 1800 -i "$HOME/.config/teto/sprites/cheer-grande.png" "terminou!" "nixos-rebuild em 214 s"; sleep 1.5
+
+# --- 5. btop no workspace de cima ---
+n focus-workspace-up; sleep 2; n focus-workspace-down; sleep 0.5; n focus-workspace-down; sleep 0.7
+
+# --- 6. wallpapers ---
+legenda "Mod+Shift+W" "wallpaper" 1800
+n spawn-sh -- "$HOME/.config/teto/bin/teto-wall menu"; sleep 1.1
+tecla -k Down; sleep 0.35; tecla -k Return; sleep 1.7
+teto-wall proximo; sleep 1.4; n focus-workspace-up; sleep 0.8; teto-wall proximo; sleep 1.3
+
+# --- 7. overview com o clipe rodando ---
+legenda "Mod+O" "overview" 1500
+n open-overview; sleep 1.2; n focus-column-left; sleep 0.5; n focus-column-right; sleep 0.5
+n focus-workspace-down; sleep 0.6; n focus-workspace-up; sleep 0.6; n close-overview; sleep 0.7
+
+# --- 8. despedida ao lado do clipe ---
+n focus-column-right
+for i in $(niri msg windows | awk '/^Window ID/{gsub(/[^0-9]/,"",$3); id=$3} /App ID: "teto-tour-(cava|term)/{print id}'); do n close-window --id "$i"; sleep 0.3; done
+abre fim kitty --class teto-tour-fim; sleep 0.9
+digita 'clear; teto diz valeu por assistir!' 22; tecla -k Return; sleep 3.6
+
+if [ -n "$rec" ]; then
+  kill -INT "$rec"; wait "$rec" 2>/dev/null; rec=""
+  # --- acabamento: alinha audio/video, acelera a abertura muda e gera versao leve ---
+  echo "gravado, finalizando o video..." >&2
+  v0=$(ffprobe -v error -select_streams v -show_entries stream=start_time -of csv=p=0 "$saida")
+  mus=$(ffmpeg -hide_banner -i "$saida" -af silencedetect=noise=-50dB:d=2 -vn -f null - 2>&1 | awk '/silence_end/{print $5; exit}')
+  dur=$(ffprobe -v error -select_streams v -show_entries stream=duration -of csv=p=0 "$saida")
+  fim=$(awk "BEGIN{print $v0+$dur-0.1}")
+  corte=$(awk "BEGIN{m=\"$mus\"+0; print (m>$v0+0.2) ? m-0.12 : $v0+0.05}")
+  total=$(awk "BEGIN{print $fim-$corte}")
+  sai=$(awk "BEGIN{print $total-1.2}")
+  final="${saida%.mp4}-final.mp4"; leve="${saida%.mp4}-leve.mp4"
+  ffmpeg -v error -y -copyts -i "$saida" -filter_complex "
+    [0:v]trim=$corte:$fim,setpts=PTS-STARTPTS,fps=60,scale=out_range=tv,format=yuv420p,fade=out:st=$sai:d=1.2[v];
+    [0:a]atrim=$corte:$fim,asetpts=PTS-STARTPTS,afade=out:st=$sai:d=1.2[s]" \
+    -map '[v]' -map '[s]' -color_range tv -c:v libx264 -preset veryfast -crf 20 -c:a aac -b:a 192k -movflags +faststart "$final" || exit 1
+  if [ "$(stat -c %s "$final")" -lt 9900000 ]; then rm -f "$saida"; echo "$final"; exit 0; fi   # ja e leve
+  # versao leve: abaixo de 10 MB
+  kb=$(awk "BEGIN{printf \"%d\", 9.2*8*1024/$total-96}")
+  for passo in 1 2; do
+    [ $passo = 1 ] && alvo=(-an -f null /dev/null) || alvo=(-c:a aac -b:a 96k -movflags +faststart "$leve")
+    ffmpeg -v error -y -i "$final" -vf fps=30 -c:v libx264 -preset medium -b:v "${kb}k" -pass $passo -passlogfile "$tmp/2p" "${alvo[@]}" || exit 1
+  done
+  rm -f "$saida"; echo "$final"; echo "$leve"
+fi

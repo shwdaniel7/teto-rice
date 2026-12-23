@@ -1,0 +1,4 @@
+timeout 420 'swaylock -f'
+timeout 480 'niri msg action power-off-monitors'
+before-sleep 'swaylock -f'
+lock 'swaylock -f'

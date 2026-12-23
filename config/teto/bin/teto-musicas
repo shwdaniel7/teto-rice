@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Baixa a lista de musicas da Teto do projeto tetosong (dados do VocaDB) para o "teto musica".
+# A lista nao vem neste repositorio porque o projeto de origem nao declara licenca.
+set -euo pipefail
+url="${TETO_LISTA:-https://raw.githubusercontent.com/eric5949/tetosong/main/vocafortunes/vocadb/140308}"
+dir="$HOME/.config/teto/musicas"; mkdir -p "$dir"
+tmp=$(mktemp); trap 'rm -f "$tmp" "$tmp.tsv"' EXIT
+curl -fL --progress-bar "$url" -o "$tmp"
+tr -d '\r' < "$tmp" | awk '
+  / -- / { s=$0; sub(/^ +/,"",s); i=index(s," -- "); a=substr(s,1,i-1); t=substr(s,i+4); sub(/ feat\. .*/,"",a) }
+  /^https?:\/\// { if (t != "") print a "\t" t "\t" $0; t="" }' | grep -E '//(youtu\.be|(www\.)?youtube\.com)/' | sort -u > "$tmp.tsv"
+[ -s "$tmp.tsv" ] || { echo "a lista veio vazia; a fonte pode ter mudado" >&2; exit 1; }
+mv "$tmp.tsv" "$dir/teto.tsv"; echo "$(wc -l < "$dir/teto.tsv") musicas em $dir/teto.tsv"

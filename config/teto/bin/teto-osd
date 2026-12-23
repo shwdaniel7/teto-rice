@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Teclas de volume/brilho com aviso na tela (desenhado pelo mako)
+# uso: teto-osd vol+|vol-|mudo|mic|luz+|luz-
+mostra() { # titulo valor(0-100 ou vazio)
+  id=$(cat "$XDG_RUNTIME_DIR/teto-osd" 2>/dev/null)
+  args=(-a teto-osd -p -t 1200)
+  [ -n "$id" ] && args+=(-r "$id")
+  [ -n "${2:-}" ] && args+=(-h "int:value:$2")
+  notify-send "${args[@]}" "$1" > "$XDG_RUNTIME_DIR/teto-osd"
+}
+vol() {
+  v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@); p=$(awk '{printf "%d", $2*100+0.5}' <<<"$v")
+  case $v in *MUTED*) mostra "vol  mudo" 0 ;; *) mostra "vol  $p%" "$p" ;; esac
+}
+luz() { p=$(brightnessctl -m | cut -d, -f4 | tr -d %); mostra "luz  $p%" "$p"; }
+case "${1:-}" in
+  vol+) wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+; vol ;;
+  vol-) wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; vol ;;
+  mudo) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; vol ;;
+  mic)  wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+        case $(wpctl get-volume @DEFAULT_AUDIO_SOURCE@) in *MUTED*) mostra "mic  desligado" ;; *) mostra "mic  ligado" ;; esac ;;
+  luz+) brightnessctl -q set 5%+; luz ;;
+  luz-) brightnessctl -q -n5 set 5%-; luz ;;
+  *) echo "uso: teto-osd vol+|vol-|mudo|mic|luz+|luz-" >&2; exit 1 ;;
+esac

@@ -1,0 +1,61 @@
+font=JetBrainsMono Nerd Font 10
+background-color=#12121aff
+text-color=#d8d0d4
+border-color=#d9201f
+progress-color=over #7a1a1f
+border-size=2
+border-radius=0
+padding=10,14
+margin=12
+width=340
+height=160
+max-icon-size=40
+default-timeout=6000
+layer=overlay
+# app em vermelho, titulo em negrito, texto embaixo
+format=<span color="#d9201f">%a</span>  <b>%s</b>\n%b
+
+[urgency=low]
+border-color=#2a2430
+default-timeout=3000
+
+[urgency=high]
+background-color=#7a1a1fff
+border-color=#d8d0d4
+format=<b>%a  %s</b>\n%b
+default-timeout=0
+
+[grouped]
+format=<span color="#d9201f">%a (%g)</span>  <b>%s</b>\n%b
+
+# volume e brilho
+[app-name=teto-osd]
+anchor=bottom-center
+width=240
+margin=12,12,40,12
+padding=8,14
+text-alignment=center
+format=<b>%s</b>
+progress-color=over #d9201f
+border-color=#7a1a1f
+history=0
+
+# legendas do teto-tour
+[app-name=teto-legenda]
+anchor=bottom-left
+width=340
+margin=12,12,24,24
+padding=8,14
+format=<span color="#d9201f"><b>%s</b></span>  %b
+border-color=#7a1a1f
+history=0
+
+# durante o tour, so avisos do proprio rice
+[mode=tour]
+invisible=1
+[mode=tour app-name=teto]
+invisible=0
+[mode=tour app-name=teto-osd]
+invisible=0
+[mode=tour app-name=teto-legenda]
+invisible=0

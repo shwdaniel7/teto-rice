@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# teto: comando de terminal
+T="$HOME/.config/teto"; V=$'\e[1;38;2;217;32;31m'; O=$'\e[38;2;216;208;212m'; C=$'\e[38;2;148;134;151m'; Z=$'\e[0m'
+
+desenha() { # sprite linha1 linha2 ...  (texto ao lado do busto)
+  local s=$1; shift; local i=0 l
+  while IFS= read -r l; do
+    printf '%s  ' "$l"
+    [ $i -ge 4 ] && [ $((i-3)) -le $# ] && printf '%s' "${@:$((i-3)):1}"
+    printf '%s\n' "$Z"; i=$((i+1))
+  done < "$T/sprites/$s.busto.ans"
+}
+
+musica() {
+  [ -s "$T/musicas/teto.tsv" ] || "$T/bin/teto-musicas" || return
+  while :; do
+    IFS=$'\t' read -r artista titulo url < <(shuf -n 1 "$T/musicas/teto.tsv")
+    desenha cheer "${V}musica da vez" "${O}$titulo" "${C}$artista" "${C}$url"
+    [ -t 0 ] || return
+    printf '%s[o]%s ouvir  %s[v]%s video  %s[n]%s outra  %s[q]%s sair ' "$V" "$Z" "$V" "$Z" "$V" "$Z" "$V" "$Z"
+    read -rsn1 t; echo
+    case $t in
+      o) mpv --no-video "$url"; return ;;
+      v) mpv "$url"; return ;;
+      n) continue ;;
+      *) return ;;
+    esac
+  done
+}
+
+case "${1:-ajuda}" in
+  musica|m) musica ;;
+  diz) shift; desenha talk "${O}$*" ;;
+  wall|w) shift; exec "$T/bin/teto-wall" "${1:-menu}" ;;
+  atualizar) nix-build "$T/ferramentas.nix" -o "$HOME/.local/share/teto-ferramentas" ;;
+  *) desenha happy "${V}teto musica${Z}  ${C}sorteia uma musica dela" "${V}teto diz${Z} oi  ${C}ela fala o que voce quiser" \
+       "${V}teto wall${Z}    ${C}escolhe o wallpaper" "${V}teto atualizar${Z}  ${C}btop, cava e afins" ;;
+esac

@@ -1,0 +1,16 @@
+/* Teto (libadwaita) */
+:root {
+  --accent-bg-color: #b51c1d;
+  --accent-color: #ee5a50;
+  --accent-fg-color: #efe8ea;
+  --window-bg-color: #17161f;
+  --window-fg-color: #d8d0d4;
+  --view-bg-color: #12121a;
+  --view-fg-color: #d8d0d4;
+  --headerbar-bg-color: #12121a;
+  --headerbar-fg-color: #d8d0d4;
+  --sidebar-bg-color: #0d0c12;
+  --popover-bg-color: #17161f;
+  --dialog-bg-color: #17161f;
+  --card-bg-color: #1d1b26;
+}

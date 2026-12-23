@@ -1,0 +1,93 @@
+/* Teto: reto, escuro, vermelho no que esta ativo */
+:root {
+  --t-tinta: #12121a; --t-fundo: #0d0c12; --t-linha: #2a2430;
+  --t-osso: #d8d0d4;  --t-cinza: #948697; --t-teto: #d9201f;
+}
+:root, #navigator-toolbox, #PersonalToolbar, .browser-toolbar {
+  --lwt-accent-color: var(--t-fundo) !important;
+  --lwt-accent-color-inactive: var(--t-fundo) !important;
+  --lwt-text-color: var(--t-osso) !important;
+  --toolbox-bgcolor: var(--t-fundo) !important;
+  --toolbox-bgcolor-inactive: var(--t-fundo) !important;
+  --toolbar-bgcolor: var(--t-tinta) !important;
+  --toolbar-background-color: var(--t-tinta) !important;
+  --toolbar-color: var(--t-osso) !important;
+  --toolbar-field-background-color: var(--t-fundo) !important;
+  --toolbar-field-color: var(--t-osso) !important;
+  --toolbar-field-focus-background-color: var(--t-fundo) !important;
+  --toolbar-field-focus-color: var(--t-osso) !important;
+  --toolbar-field-border-color: var(--t-linha) !important;
+  --toolbar-field-focus-border-color: var(--t-teto) !important;
+  --urlbarView-highlight-background: var(--t-teto) !important;
+  --urlbarView-highlight-color: #fff !important;
+  --focus-outline-color: var(--t-teto) !important;
+  --color-accent-primary: var(--t-teto) !important;
+  --button-primary-bgcolor: var(--t-teto) !important;
+  --tab-selected-bgcolor: var(--t-tinta) !important;
+  --tab-selected-background-color: var(--t-tinta) !important;
+  --tab-selected-textcolor: var(--t-osso) !important;
+  --tab-loading-fill: var(--t-teto) !important;
+  --arrowpanel-background: var(--t-tinta) !important;
+  --arrowpanel-color: var(--t-osso) !important;
+  --arrowpanel-border-color: var(--t-teto) !important;
+  --panel-background: var(--t-tinta) !important;
+  --panel-border-color: var(--t-teto) !important;
+  --sidebar-background-color: var(--t-tinta) !important;
+  --sidebar-text-color: var(--t-osso) !important;
+  --chrome-content-separator-color: var(--t-teto) !important;
+  --tabpanel-background-color: var(--t-tinta) !important;
+
+  --tab-border-radius: 0 !important;
+  --toolbarbutton-border-radius: 0 !important;
+  --urlbar-icon-border-radius: 0 !important;
+  --arrowpanel-border-radius: 0 !important;
+  --arrowpanel-menuitem-border-radius: 0 !important;
+  --panel-border-radius: 0 !important;
+  --border-radius-small: 0 !important;
+  --border-radius-medium: 0 !important;
+  --border-radius-large: 0 !important;
+  --border-radius-xlarge: 0 !important;
+  --button-border-radius: 0 !important;
+}
+
+/* cantos retos em tudo */
+#navigator-toolbox *, #urlbar, .urlbar-background, .urlbar-input-container,
+menupopup, menupopup::part(content), panel, panel::part(content),
+#tabbrowser-tabpanels, .browserStack, .browserContainer, #appcontent {
+  border-radius: 0 !important;
+}
+
+#navigator-toolbox {
+  font-family: "JetBrainsMono Nerd Font", monospace !important;
+  font-size: 12px !important;
+  background: var(--t-fundo) !important;
+  border-bottom: 2px solid var(--t-teto) !important;
+}
+
+/* abas: a ativa tem trilho vermelho em cima */
+.tab-background { box-shadow: none !important; outline: none !important; margin-block: 0 !important; }
+.tabbrowser-tab { padding-inline: 0 !important; }
+.tabbrowser-tab:not([selected]) .tab-label { color: var(--t-cinza) !important; }
+.tabbrowser-tab:hover:not([selected]) .tab-background { background: var(--t-linha) !important; }
+.tabbrowser-tab[selected] .tab-background {
+  background: var(--t-tinta) !important;
+  box-shadow: inset 0 2px 0 var(--t-teto) !important;
+}
+.titlebar-buttonbox-container, .titlebar-spacer { display: none !important; }
+
+/* endereco */
+.urlbar-background, #urlbar-background { box-shadow: none !important; border: 1px solid var(--t-linha) !important; }
+#urlbar[focused] .urlbar-background, #urlbar[focused] #urlbar-background { border-color: var(--t-teto) !important; outline: none !important; }
+#urlbar ::selection { background: var(--t-teto) !important; color: #fff !important; }
+
+/* a Teto mora no fim da barra: dorme parada, acorda com o mouse por perto */
+#nav-bar { background: url("teto-sleep.png") no-repeat right 8px bottom -9px / 35px 37px, var(--t-tinta) !important; padding-inline-end: 50px !important; image-rendering: pixelated; }
+#navigator-toolbox:hover #nav-bar { background-image: url("teto-idle.png") !important; }
+
+menupopup { --panel-background: var(--t-tinta) !important; }
+menu[_moz-menuactive], menuitem[_moz-menuactive] { background: var(--t-teto) !important; color: #fff !important; }
+.findbar-container, findbar { background: var(--t-tinta) !important; color: var(--t-osso) !important; }
+#statuspanel-label { background: var(--t-tinta) !important; color: var(--t-osso) !important; border: 1px solid var(--t-teto) !important; border-radius: 0 !important; font-family: "JetBrainsMono Nerd Font" !important; }
+
+.urlbarView-row[selected] > .urlbarView-row-inner, .urlbarView-row[selected] .urlbarView-row-inner { background: #7a1a1f !important; color: #fff !important; }
+.urlbarView-row:hover:not([selected]) > .urlbarView-row-inner { background: var(--t-linha) !important; }

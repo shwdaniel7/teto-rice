@@ -1,0 +1,77 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 30,
+  "spacing": 0,
+
+  // Fixa: reserva o espaco. Mod+Shift+M esconde, Mod+M mostra
+  "exclusive": true,
+  "on-sigusr1": "show",
+  "on-sigusr2": "hide",
+
+  "modules-left": ["niri/workspaces", "niri/window"],
+  "modules-center": ["clock"],
+  "modules-right": ["cpu", "temperature", "memory", "pulseaudio", "backlight", "network", "battery", "tray"],
+
+  "niri/workspaces": { "format": "{index}" },
+  "niri/window": { "format": "{title}", "max-length": 44, "separate-outputs": true },
+
+  "clock": {
+    "locale": "pt_BR.UTF-8",
+    "format": "<span color='#948697'>{:L%a %d %b</span>  %H:%M}",
+    "tooltip-format": "<tt>{calendar}</tt>",
+    "calendar": {
+      "format": {
+        "months": "<b>{}</b>",
+        "weekdays": "<span color='#948697'>{}</span>",
+        "today": "<span color='#d9201f'><b><u>{}</u></b></span>"
+      }
+    }
+  },
+
+  "cpu": {
+    "interval": 5,
+    "format": "<span color='#d9201f'>cpu</span> {usage}%",
+    "on-click": "PATH=$HOME/.local/share/teto-ferramentas/bin:$PATH kitty --class btop btop"
+  },
+  "temperature": {
+    "interval": 10,
+    "hwmon-path-abs": "/sys/devices/platform/coretemp.0/hwmon",
+    "input-filename": "temp1_input",
+    "critical-threshold": 88,
+    "format": "{temperatureC}°"
+  },
+  "memory": {
+    "interval": 10,
+    "format": "<span color='#d9201f'>ram</span> {used:.1f}G",
+    "tooltip-format": "{used:.1f} de {total:.1f} GB ({percentage}%)\nswap {swapUsed:.1f} GB"
+  },
+  "pulseaudio": {
+    "format": "<span color='#d9201f'>vol</span> {volume}%",
+    "format-muted": "<span color='#d9201f'>vol</span> mudo",
+    "on-click": "pavucontrol",
+    "scroll-step": 5
+  },
+  "backlight": { "format": "<span color='#d9201f'>luz</span> {percent}%" },
+  "network": {
+    "interval": 15,
+    "format-wifi": "<span color='#d9201f'>wifi</span> {essid}",
+    "format-ethernet": "<span color='#d9201f'>cabo</span> {ifname}",
+    "format-disconnected": "<span color='#d9201f'>wifi</span> sem rede",
+    "max-length": 22,
+    "tooltip-format-wifi": "{essid}  sinal {signalStrength}%\n{ipaddr}",
+    "tooltip-format": "{ifname}  {ipaddr}",
+    "on-click": "kitty --class nmtui nmtui"
+  },
+  "battery": {
+    "interval": 60,
+    "states": { "warning": 30, "critical": 15 },
+    "format": "<span color='#d9201f'>bat</span> {capacity}% {time}",
+    "format-charging": "<span color='#d9201f'>bat</span> {capacity}% +{time}",
+    "format-plugged": "<span color='#d9201f'>bat</span> {capacity}% na tomada",
+    "format-critical": "bat {capacity}% {time}",
+    "format-time": "{H}h{m}",
+    "tooltip-format": "{timeTo}\n{power:.1f} W, saude {health}%"
+  },
+  "tray": { "icon-size": 14, "spacing": 8 }
+}

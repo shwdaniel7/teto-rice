@@ -1,0 +1,57 @@
+/* Reta, escura, rotulo vermelho + valor claro (mesma lingua do fastfetch) */
+@define-color tinta  #12121a;
+@define-color linha  #2a2430;
+@define-color osso   #d8d0d4;
+@define-color cinza  #948697;
+@define-color teto   #d9201f;
+
+* {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* a janela precisa ser transparente: opaca, ela vira um retangulo preto ao sumir */
+window#waybar { background: transparent; color: @osso; }
+window#waybar > box { background: @tinta; border-bottom: 2px solid @teto; }
+
+@keyframes descer {
+  from { margin-top: -30px; margin-bottom: 30px; }
+  to   { margin-top: 0; margin-bottom: 0; }
+}
+window#waybar:not(.hidden) > box { animation: descer 150ms ease-out; }
+
+/* workspace novo abre espaco; o ativo se alarga */
+@keyframes nascer {
+  from { min-width: 0; padding: 0; opacity: 0; }
+}
+#workspaces button {
+  color: @cinza;
+  background: transparent;
+  min-width: 10px;
+  padding: 0 6px;
+  animation: nascer 220ms ease-out;
+  transition: padding 220ms ease-out, background 150ms ease;
+}
+#workspaces button:hover { color: @osso; background: @linha; }
+#workspaces button.active { color: @tinta; background: @teto; padding: 0 15px; }
+#workspaces button.active label { font-weight: 800; }
+#workspaces button.urgent { color: @tinta; background: @osso; }
+
+#window { color: @cinza; padding: 0 12px; }
+#clock { font-weight: 700; }
+
+#cpu, #temperature, #memory, #pulseaudio, #backlight, #network, #battery { padding: 0 7px; }
+#temperature { padding-left: 0; color: @cinza; }
+#temperature.critical { color: @tinta; background: @teto; padding-left: 7px; }
+#battery { padding-right: 12px; }
+#battery.critical:not(.charging) { color: @tinta; background: @teto; }
+#tray { padding-right: 10px; }
+
+tooltip { background: @tinta; border: 2px solid @teto; }
+tooltip label { color: @osso; }

@@ -1,0 +1,53 @@
+Window.SetBackgroundTopColor(0.071, 0.071, 0.102);
+Window.SetBackgroundBottomColor(0.051, 0.047, 0.071);
+
+idle  = Image("idle.png");
+blink = Image("blink.png");
+happy = Image("happy.png");
+dorme = Image("sleep.png");
+
+teto = Sprite(idle);
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+teto.SetX(cx - idle.GetWidth() / 2);
+base = cy - idle.GetHeight() / 2 - 20;
+teto.SetY(base);
+
+# trilho e barra: blocos retos vermelhos
+largura = 240;
+fundo = Image("trilho.png");
+trilho = Sprite(fundo);
+trilho.SetPosition(cx - largura / 2, cy + 110, 1);
+cheio = Image("barra.png");
+barra = Sprite();
+barra.SetPosition(cx - largura / 2, cy + 110, 2);
+
+progresso = 0;
+fun progress_callback(duracao, p) { if (p > progresso) progresso = p; }
+Plymouth.SetBootProgressFunction(progress_callback);
+
+desligando = 0;
+if (Plymouth.GetMode() == "shutdown" || Plymouth.GetMode() == "reboot") {
+  desligando = 1;
+  teto.SetImage(dorme);
+  trilho.SetOpacity(0);
+}
+
+n = 0;
+fun refresh_callback() {
+  n++;
+  if (desligando == 0) {
+    q = n % 150;
+    if (q < 7) teto.SetImage(blink);
+    else if (progresso > 0.9) teto.SetImage(happy);
+    else teto.SetImage(idle);
+    w = Math.Int(largura * progresso / 12) * 12;
+    if (w >= 12) barra.SetImage(cheio.Scale(w, 6));
+  }
+  # respira: 1 pixel de arte (6 px) para cima e para baixo
+  if (n % 60 < 30) teto.SetY(base); else teto.SetY(base + 6);
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun fim() { teto.SetOpacity(1); }
+Plymouth.SetQuitFunction(fim);

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Teto
+Description=Teto pisca enquanto o NixOS liga
+ModuleName=script
+
+[script]
+ImageDir=@out@/share/plymouth/themes/teto
+ScriptFile=@out@/share/plymouth/themes/teto/teto.script

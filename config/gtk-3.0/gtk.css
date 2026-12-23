@@ -1,0 +1,18 @@
+/* Teto (sobre o Adwaita escuro) */
+@define-color theme_bg_color #17161f;
+@define-color theme_fg_color #d8d0d4;
+@define-color theme_base_color #12121a;
+@define-color theme_text_color #d8d0d4;
+@define-color theme_selected_bg_color #b51c1d;
+@define-color theme_selected_fg_color #efe8ea;
+@define-color borders #2a2430;
+
+window, .background { background-color: #17161f; color: #d8d0d4; }
+.view, treeview.view, iconview, textview text { background-color: #12121a; color: #d8d0d4; }
+.sidebar, .sidebar .view, placessidebar { background-color: #0d0c12; }
+headerbar, toolbar, menubar, .primary-toolbar { background: #12121a; border-color: #2a2430; box-shadow: none; }
+*:selected, .view:selected, iconview:selected, treeview.view:selected, row:selected { background-color: #b51c1d; color: #efe8ea; }
+button, entry, menu, .menu, popover, headerbar, window decoration { border-radius: 0; }
+entry:focus { border-color: #d9201f; box-shadow: none; }
+progressbar progress, scale highlight { background: #d9201f; border-color: #d9201f; }
+check:checked, radio:checked, switch:checked { background: #d9201f; border-color: #d9201f; }
