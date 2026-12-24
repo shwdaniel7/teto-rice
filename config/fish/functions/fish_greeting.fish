@@ -26,6 +26,11 @@ function fish_greeting
         set cara wink
         set falas "bora codar" "um anime e ja volta" "faz uma pausa, estica as costas"
     end
+    if contains (date +%d-%m) 24-12 25-12
+        set frase "feliz natal!"
+        set cara natal
+        set falas "Jesus te ama" "panetone tambem e pao" "teto natal, roda ai"
+    end
     set -l bat (cat /sys/class/power_supply/BAT0/capacity 2>/dev/null)
     if test -n "$bat"; and test "$bat" -lt 15; and test (cat /sys/class/power_supply/BAT0/status) = Discharging
         set cara dizzy

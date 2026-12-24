@@ -21,7 +21,8 @@ sed -i "s|@HOME@|$HOME|g" "$conf/swaylock/config"
 [ -f "$bkp/fish/fish_variables" ] && cp "$bkp/fish/fish_variables" "$conf/fish/"
 [ -f "$bkp/teto/musicas/teto.tsv" ] && mkdir -p "$conf/teto/musicas" && cp "$bkp/teto/musicas/teto.tsv" "$conf/teto/musicas/"
 
-mkdir -p "$HOME/Imagens/wallpapers teto"
+mkdir -p "$HOME/Imagens/wallpapers teto" "$HOME/.local/share/applications"
+sed "s|@HOME@|$HOME|g" "$aqui/extras/teto-nvim.desktop" > "$HOME/.local/share/applications/teto-nvim.desktop"
 
 # Firefox: so nos perfis que ja existem
 shopt -s nullglob

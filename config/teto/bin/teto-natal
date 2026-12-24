@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Feliz Natal da Teto: neve no terminal ate apertar uma tecla. Uso: teto natal [nome]
+A="$HOME/.config/teto/sprites"; nome="${1:+, $1}"
+V=$'\e[1;38;2;217;32;31m'; O=$'\e[1;38;2;239;232;234m'; C=$'\e[38;2;148;134;151m'; D=$'\e[1;38;2;214;185;120m'; Z=$'\e[0m'
+mapfile -t cara1 < "$A/natal.corpo.ans"; mapfile -t cara2 < "$A/natal-fala.corpo.ans"; mapfile -t cara3 < "$A/natal-pisca.corpo.ans"
+falas=("$V" "Feliz Natal$nome!" "$O" "Jesus te ama." "$C" "\"Hoje, na cidade de Davi," "$C" " lhes nasceu o Salvador.\"" "$C" " Lucas 2:11")
+onde=(4 6 9 10 11)   # linha de cada fala, a partir do topo do desenho
+
+sai() { printf '\e[0m\e[?25h\e[?1049l'; stty "$tty" 2>/dev/null; exit 0; }
+tty=$(stty -g 2>/dev/null); trap sai INT TERM EXIT
+monta() {
+  W=$(tput cols); H=$(tput lines); printf '\e[2J'
+  local larg=62; lado=1; [ "$W" -lt 64 ] && { larg=29; lado=0; }
+  x0=$(((W - larg) / 2)); [ $x0 -lt 0 ] && x0=0
+  y0=$(((H - 16) / 2)); [ $lado = 0 ] && y0=$(((H - 24) / 2)); [ $y0 -lt 1 ] && y0=1
+  if [ $lado = 1 ]; then tx=$((x0 + 33)); ty=$y0; ax1=$((x0 - 1)); ax2=$((x0 + larg)); ay1=$y0; ay2=$((y0 + 16)); else tx=$((x0 + 1)); ty=$((y0 + 13)); ax1=$((x0 - 1)); ax2=$((x0 + 30)); ay1=$y0; ay2=$((y0 + 26)); fi
+  fx=(); fy=(); ff=(); n=$((W * H / 45)); [ $n -gt 90 ] && n=90
+  for ((i = 0; i < n; i++)); do fx[i]=$((RANDOM % W + 1)); fy[i]=$((RANDOM % H + 1)); ff[i]=$((RANDOM % 3)); done
+  chao=(); for ((i = 1; i <= W; i++)); do chao[i]=$((RANDOM % 2)); done
+}
+livre() { ! { [ "$1" -ge $ax1 ] && [ "$1" -le $ax2 ] && [ "$2" -ge $ay1 ] && [ "$2" -le $ay2 ]; }; } # nao neva em cima dela nem do texto
+
+printf '\e[?1049h\e[?25l'; stty -echo 2>/dev/null; monta; trap monta WINCH
+floco=("·" "•" "*"); cor=($'\e[38;2;109;98;114m' $'\e[38;2;189;179;187m' $'\e[38;2;239;232;234m'); nivel=(" " ▁ ▂ ▃ ▄ ▅ ▆ ▇ █)
+q=0; total=0; for ((i = 1; i < ${#falas[@]}; i += 2)); do total=$((total + ${#falas[i]} + 8)); done
+while :; do
+  b=""
+  for ((i = 0; i < n; i++)); do
+    x=${fx[i]}; y=${fy[i]}; f=${ff[i]}
+    [ $((q % (3 - f))) = 0 ] || continue
+    livre $x $y && [ $y -lt $H ] && b+=$'\e['"$y;${x}H "
+    y=$((y + 1)); r=$((RANDOM % 6)); [ $r = 0 ] && [ $x -gt 1 ] && x=$((x - 1)); [ $r = 1 ] && [ $x -lt $W ] && x=$((x + 1))
+    if [ $y -ge $H ]; then
+      h=${chao[x]:-0}; [ $h -lt 6 ] && chao[x]=$((h + 1))
+      b+=$'\e['"$H;${x}H${cor[2]}${nivel[${chao[x]:-1}]}"; y=1; x=$((RANDOM % W + 1))
+    fi
+    livre $x $y && b+=$'\e['"$y;${x}H${cor[f]}${floco[f]}"
+    fx[i]=$x; fy[i]=$y
+  done
+  # ela pula de leve, pisca e abre a boca enquanto fala
+  if [ $((q % 4)) = 0 ]; then
+    [ $q -lt $total ] && [ $((q / 4 % 2)) = 0 ] && t=2 || t=1; [ $((q % 48)) = 44 ] && t=3
+    declare -n c="cara$t"; for ((i = 0; i < 16; i++)); do b+=$'\e['"$((y0 + i));$((x0 + 1))H${c[i]}"; done; unset -n c
+  fi
+  # as falas aparecem letra por letra
+  resto=$q
+  for ((i = 0; i < 5; i++)); do
+    s=${falas[i * 2 + 1]}; [ $resto -le 0 ] && break
+    b+=$'\e['"$((ty + onde[i]));${tx}H${falas[i * 2]}${s:0:resto}$Z"; resto=$((resto - ${#s} - 8))
+  done
+  [ $((q % 16)) -lt 11 ] && e="$D✦" || e="$C✧"
+  [ $lado = 1 ] && b+=$'\e['"$((ty + 2));$((tx))H$e"
+  printf '%s' "$b$Z"; q=$((q + 1))
+  read -rsn1 -t 0.07 _ && sai
+  [ $? -gt 128 ] || [ -t 0 ] || sai
+done

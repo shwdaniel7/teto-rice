@@ -43,6 +43,7 @@ window#waybar:not(.hidden) > box { animation: descer 150ms ease-out; }
 #workspaces button.active label { font-weight: 800; }
 #workspaces button.urgent { color: @tinta; background: @osso; }
 
+#mpris, #custom-som { padding: 0 12px; }
 #window { color: @cinza; padding: 0 12px; }
 #clock { font-weight: 700; }
 

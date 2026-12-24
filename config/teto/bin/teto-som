@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Musica: teto-som [janela|entrar|tocador|toca URI|lista|tecla|barra|desligar]
+#   janela   abre/fecha o player (Mod+P)
+#   entrar   chave do Soloist + pareamento com o celular (uma vez; precisa de Premium)
+#   tocador  liga o Soloist (tocador oficial do Spotify); desliga sozinho apos 10 min parado e com o player fechado
+#   tecla    play-pause|next|prev, para as teclas de midia
+set -u
+export PATH="$HOME/.local/share/teto-ferramentas/bin:$PATH"
+eu="$HOME/.config/teto/bin/teto-som"; qml="$HOME/.config/teto/shell/player.qml"
+D="$HOME/.local/share/soloist"; C="$HOME/.cache/teto-som"; P="$HOME/.cache/spotify-player"
+entrou() { [ -e "$D/.teto-pareado" ]; }
+ligado() { systemctl --user -q is-active teto-som; }
+aberto() { qs list -p "$qml" 2>/dev/null | grep -q 'Process ID'; }
+estado() { soloist ctl now --json 2>/dev/null | jq -r '.status // empty' 2>/dev/null; }
+sp() { spotify_player -o enable_streaming=Never -o enable_media_control=false "$@"; }
+
+case "${1:-janela}" in
+  janela) qs kill -p "$qml" >/dev/null 2>&1 && exit 0; exec qs -p "$qml" >/dev/null 2>&1 ;;
+
+  entrar)
+    if [ ! -s "$P/d420a117a32841c2b3474932e49fb54b_token.json" ] || [ ! -s "$P/credentials.json" ]; then
+      echo "primeiro, as listas: aprove as duas paginas que vao abrir no navegador (a primeira aparece como ncspot)"
+      # a 0.25.2 do spotify_player manda o endereco de retorno errado nesse login, dai o -o
+      sp -o login_redirect_uri=http://127.0.0.1:8989/ncspot_login get key user-playlists >/dev/null 2>&1
+      if [ ! -s "$P/credentials.json" ]; then
+        antes=$(pgrep -x spotify_player); sp -d
+        for _ in $(seq 300); do [ -s "$P/credentials.json" ] && break; sleep 1; done
+        for p in $(pgrep -x spotify_player); do grep -qx "$p" <<<"$antes" || kill "$p"; done
+      fi
+      [ -s "$P/credentials.json" ] || { echo "o login das listas nao terminou; rode de novo"; exit 1; }
+      chmod 700 "$P"; chmod 600 "$P"/*.json; echo
+    fi
+    if [ ! -e "$D/.teto-chave" ]; then
+      echo "1 de 2: a chave do Soloist"
+      echo "   abri a pagina do Spotify: aceite os termos, gere a chave e COPIE"
+      echo "   depois volte aqui e aperte Enter (nao precisa colar; ela fica so neste PC)"
+      xdg-open https://developer.spotify.com/dashboard/soloist >/dev/null 2>&1 &
+      while :; do
+        read -rsp "   copiou? Enter: " _ || exit 1; echo
+        k=$(wl-paste -n 2>/dev/null | tr -d '[:space:]')
+        # so aceita algo com cara de chave: uma palavra, sem ser link
+        if [[ ${#k} -ge 16 && ${#k} -le 4096 && $k != *://* && $k != *[![:graph:]]* ]]; then break; fi
+        echo "   o que esta copiado nao parece uma chave (${#k} letras). Copie de novo."
+      done
+      printf '%s\n' "$k" | soloist setup-api-key >/dev/null || { unset k; echo "nao consegui salvar a chave"; exit 1; }
+      unset k; wl-copy --clear; touch "$D/.teto-chave"; echo "   chave salva, e limpei a area de transferencia"
+    fi
+    rede=$(ip -4 route show default | awk '{print $5; exit}' | xargs -r -I{} ip -4 route show scope link dev {} | awk '$1 ~ /\// {print $1; exit}')
+    [ -n "$rede" ] || { echo "sem rede"; exit 1; }
+    echo; echo "2 de 2: parear com o celular, no mesmo Wi-Fi"
+    echo "   o sudo abre o firewall so para $rede e fecha quando terminar"
+    regra() { sudo iptables "$1" nixos-fw -s "$rede" -p "$2" ${3:+--dport $3} -j nixos-fw-accept; }
+    fecha() { regra -D udp 5353 2>/dev/null; regra -D tcp 2>/dev/null; }
+    trap fecha EXIT; trap 'exit 1' INT TERM
+    if sudo iptables -nL nixos-fw >/dev/null 2>&1; then regra -I udp 5353 && regra -I tcp || { echo "nao consegui abrir o firewall"; exit 1; }
+    else trap - EXIT; echo "   (firewall fora do NixOS: se o celular nao achar, libere $rede)"; fi
+    systemctl --user stop teto-som 2>/dev/null
+    echo "   no Spotify do celular: toque numa musica > icone de aparelhos > teto"
+    timeout 300 soloist -n teto --pair || { echo "o pareamento nao terminou; rode de novo"; exit 1; }
+    touch "$D/.teto-pareado"; echo; echo "pronto! feche esta janela e abra o player com Mod+P" ;;
+
+  tocador)
+    entrou || exit 2
+    ligado || systemd-run --user -q --collect --unit teto-som "$eu" _roda || exit 1
+    for _ in $(seq 60); do soloist ctl status >/dev/null 2>&1 && exit 0; sleep 0.25; done; exit 1 ;;
+  _roda)
+    rm -f "$D/ws.port" "$D/ws.addr"
+    soloist -n teto -w 127.0.0.1:0 -z 1024 -i 70 & pid=$!
+    parado=0
+    while sleep 60 & wait -n $! $pid; kill -0 $pid 2>/dev/null; do
+      if [ "$(estado)" = playing ] || aberto; then parado=0; else parado=$((parado + 1)); fi
+      [ $parado -ge 10 ] && kill $pid
+    done
+    wait $pid; r=$?
+    [ $r = 10 ] && notify-send -a teto "Spotify" "o Soloist venceu (90 dias): rode teto atualizar"
+    exit $r ;;
+  toca) # URI ou "curtidas" [id da faixa por onde comecar]
+    uri=$2; [ "$uri" = curtidas ] && uri="spotify:user:$(jq -r .username "$P/credentials.json"):collection"
+    "$eu" tocador || exit 1
+    [ -n "${3:-}" ] || exec soloist ctl play "$uri"
+    # o Soloist nao escolhe a faixa inicial; a API do Spotify escolhe. Limite cheio: espera o que ela pedir, ate 3 vezes
+    T="$P/d420a117a32841c2b3474932e49fb54b_token.json"; dev=$(cat "$D/.device_id")
+    corpo=$(jq -nc --arg c "$uri" --arg t "spotify:track:$3" '{context_uri: $c, offset: {uri: $t}}')
+    renovou=""
+    for _ in 1 2 3 4; do
+      r=$(jq -r '"header = \"Authorization: Bearer \(.access_token)\""' "$T" | curl -s -m 8 -K - -o /dev/null -D - -X PUT -H 'Content-Type: application/json' \
+        "https://api.spotify.com/v1/me/player/play?device_id=$dev" -d "$corpo" | tr -d '\r')
+      c=$(awk 'NR==1{print $2}' <<<"$r"); echo "api: $c" >&2
+      case "$c" in
+        2*) exit 0 ;;
+        401) [ -n "$renovou" ] && break; renovou=1; sp get key user-playlists >/dev/null 2>&1 ;; # renova o acesso
+        404) soloist ctl activate; sleep 1 ;;
+        429) w=$(awk 'tolower($1)=="retry-after:"{print $2}' <<<"$r"); [ "${w:-9}" -le 6 ] || break; sleep "$w" ;;
+        *) break ;;
+      esac
+    done
+    soloist ctl play "spotify:track:$3" && exit 3 ;;
+  cmd) shift; exec soloist ctl "$@" ;;
+  segue) # eventos do Soloist; ele nao manda a fila ao conectar, entao ela vai na frente
+    soloist ctl queue 8 2>/dev/null | jq -nRrc '
+      def no(n): { decorations: { identity: { name: n } } };
+      [inputs | capture("^ *[0-9]+\\. (\\[[a-z]+\\] )?(?<t>.*) - (?<a>.*)$") as $x | { item: (no($x.t) + { uri: "fila" } | .decorations.creators = [{ entity: no($x.a) }]) }]
+      | "0 " + ({ type: "queue_changed", upcoming: . } | tojson)'
+    exec soloist ctl trace 2>/dev/null ;;
+  desligar) systemctl --user stop teto-som ;;
+
+  lista) # playlists|curtidas|playlist ID|album ID|busca TEXTO: uma linha JSON por versao (guardada, depois a nova)
+    mkdir -p "$C"; a=""
+    case "$2" in
+      playlists) a="$C/playlists.json"; set -- get key user-playlists ;;
+      curtidas) a="$C/curtidas.json"; set -- get key user-liked-tracks ;;
+      playlist|album) [[ $3 =~ ^[A-Za-z0-9]+$ ]] || exit 1; a="$C/$2-$3.json"; set -- get item "$2" --id "$3" ;;
+      busca) shift 2; set -- search "$*" ;;
+    esac
+    [ -n "$a" ] && [ -s "$a" ] && cat "$a"
+    novo=$(sp "$@" | jq -c . 2>/dev/null); [ -n "$novo" ] || exit 1
+    [ -n "$a" ] && { [ "$novo" = "$(cat "$a" 2>/dev/null)" ] && exit 0; printf '%s\n' "$novo" > "$a"; }
+    printf '%s\n' "$novo" ;;
+
+  tecla)
+    if ligado && ! playerctl -a status 2>/dev/null | grep -q Playing; then
+      case "$2" in play-pause) [ "$(estado)" = playing ] && a=pause || a=play ;; *) a=$2 ;; esac
+      exec soloist ctl "$a"
+    fi
+    [ "$2" = prev ] && set -- tecla previous; exec playerctl "$2" ;;
+
+  barra)
+    while :; do
+      if ligado; then
+        soloist ctl trace 2>/dev/null | jq -nRc --unbuffered '
+          def c(n): if length > n then .[:n] + "…" else . end;
+          foreach (inputs | sub("^[0-9]+ "; "") | fromjson? // empty) as $e ({};
+            (if $e.item.uri then .t = $e.item.decorations.identity.name
+               | .a = ([$e.item.decorations.creators[]?.entity.decorations.identity.name] | join(", ")) else . end)
+            | (if $e.status then .s = $e.status else . end)
+            | (if $e | has("is_active") then .on = $e.is_active else . end);
+            if .t and .on and .s != "idle" then
+              { text: (if .s == "paused" then "<span color=\"#948697\">♪ \(.t | c(24) | @html)</span>"
+                 else "<span color=\"#d9201f\">♪</span> \(.t | c(24) | @html) <span color=\"#948697\">\(.a | c(16) | @html)</span>" end),
+                tooltip: "\(.t | @html)\n\(.a | @html)", class: .s }
+            else { text: "" } end)'
+        echo '{"text":""}'
+      fi
+      sleep 5
+    done ;;
+  *) echo "uso: teto-som janela|entrar|tocador|toca|tecla|desligar" >&2; exit 1 ;;
+esac

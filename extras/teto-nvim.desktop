@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Neovim da Teto
+Comment=Editor de codigo
+Exec=kitty --class teto-nvim @HOME@/.local/share/teto-ferramentas/bin/nvim %F
+Icon=@HOME@/.config/teto/sprites/happy-grande.png
+Categories=Development;TextEditor;
+MimeType=text/plain;

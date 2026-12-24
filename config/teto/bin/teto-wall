@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Troca o wallpaper. Pasta: ~/Imagens/wallpapers teto (basta jogar imagens la)
-# uso: teto-wall [menu|proximo|anterior|aleatorio|restaurar|ARQUIVO]
+# uso: teto-wall [janela|menu|proximo|anterior|aleatorio|restaurar|ARQUIVO]
 set -u
 export PATH="$HOME/.local/share/teto-ferramentas/bin:$PATH"
 pasta="${TETO_WALLS:-$HOME/Imagens/wallpapers teto}"
@@ -20,6 +20,38 @@ n=${#fotos[@]}
 
 chave() { printf '%s' "$1$(stat -c %Y "$1")" | md5sum | cut -c1-16; }
 
+mini() { # imprime o caminho da miniatura, criando se faltar
+  local m="$cache/mini/$(chave "$1").png"
+  [ -s "$m" ] || magick -define jpeg:size=480x270 "$1[0]" -auto-orient -resize 240x135^ -gravity center -extent 240x135 "$m"
+  printf '%s' "$m"
+}
+
+lista() { # em uso, arquivo, miniatura, tamanho  (para shell/wallpaper.qml)
+  for f in "${fotos[@]}"; do
+    [ "$f" = "$atual" ] && uso=1 || uso=0
+    printf '%s\t%s\t%s\t%s\n' "$uso" "$f" "$(mini "$f")" "$(magick identify -ping -format '%w×%h' "$f[0]")  $(du -h "$f" | cut -f1)"
+  done
+}
+
+janela() { # abre o seletor; se ja estiver aberto, fecha
+  command -v qs >/dev/null || return 1
+  qs kill -p "$HOME/.config/teto/shell/wallpaper.qml" >/dev/null 2>&1 && exit 0
+  exec qs -p "$HOME/.config/teto/shell/wallpaper.qml" >/dev/null 2>&1
+}
+
+recortar() { # arquivo giro espH espV escuro% x y largura altura (fracoes) -> caminho novo
+  local src=$1 base destino t W H geo; shift
+  base=$(basename "${src%.*}"); base=${base%-recorte*}; destino="$pasta/$base-recorte.jpg"; local i=2
+  while [ -e "$destino" ]; do destino="$pasta/$base-recorte$i.jpg"; i=$((i + 1)); done
+  t=$(mktemp -d); local ops=(-auto-orient -rotate "$1")
+  [ "$2" = 1 ] && ops+=(-flop); [ "$3" = 1 ] && ops+=(-flip)
+  magick "$src[0]" "${ops[@]}" +repage "$t/a.mpc" || { rm -rf "$t"; return 1; }
+  read -r W H < <(magick identify -format '%w %h\n' "$t/a.mpc")
+  geo=$(LC_ALL=C awk -v W="$W" -v H="$H" -v x="$5" -v y="$6" -v w="$7" -v h="$8" 'BEGIN{printf "%dx%d+%d+%d", w*W+.5, h*H+.5, x*W+.5, y*H+.5}')
+  magick "$t/a.mpc" -crop "$geo" +repage -resize '2732x2732>' -fill black -colorize "$4%" -quality 93 "$t/r.jpg" && mv "$t/r.jpg" "$destino"
+  local r=$?; rm -rf "$t"; [ $r = 0 ] && printf '%s' "$destino"; return $r
+}
+
 menu() {
   for f in "${fotos[@]}"; do
     m="$cache/mini/$(chave "$f").png"
@@ -30,7 +62,10 @@ menu() {
 }
 
 transicao=(--transition-type wipe --transition-angle 30 --transition-duration 0.7 --transition-fps 60)
-case "${1:-menu}" in
+case "${1:-janela}" in
+  lista)     lista; exit 0 ;;
+  janela)    janela; i=$(menu) || exit 0; [ -n "$i" ] && [ "$i" -ge 0 ] || exit 0; alvo=${fotos[$i]} ;;   # sem quickshell, cai no fuzzel
+  recortar)  shift; alvo=$(recortar "$@") || { echo "falha ao recortar" >&2; exit 1; } ;;
   menu)      i=$(menu) || exit 0; [ -n "$i" ] && [ "$i" -ge 0 ] || exit 0; alvo=${fotos[$i]} ;;
   proximo)   alvo=${fotos[$(( (indice + 1) % n ))]} ;;
   anterior)  alvo=${fotos[$(( (indice - 1 + n) % n ))]} ;;

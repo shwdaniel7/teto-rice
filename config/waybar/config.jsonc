@@ -9,12 +9,29 @@
   "on-sigusr1": "show",
   "on-sigusr2": "hide",
 
-  "modules-left": ["niri/workspaces", "niri/window"],
+  "modules-left": ["niri/workspaces", "custom/som", "mpris", "niri/window"],
   "modules-center": ["clock"],
   "modules-right": ["cpu", "temperature", "memory", "pulseaudio", "backlight", "network", "battery", "tray"],
 
   "niri/workspaces": { "format": "{index}" },
-  "niri/window": { "format": "{title}", "max-length": 44, "separate-outputs": true },
+  "niri/window": { "format": "{title}", "max-length": 34, "separate-outputs": true },
+
+  "custom/som": {
+    "exec": "~/.config/teto/bin/teto-som barra",
+    "return-type": "json",
+    "on-click": "~/.config/teto/bin/teto-som",
+    "on-click-right": "~/.config/teto/bin/teto-som tecla play-pause"
+  },
+
+  "mpris": {
+    "format": "<span color='#d9201f'>♪</span> {title} <span color='#948697'>{artist}</span>",
+    "format-paused": "<span color='#948697'>♪ {title}</span>",
+    "format-stopped": "",
+    "title-len": 24, "artist-len": 16,
+    "tooltip-format": "{title}\n{artist}\n{album}",
+    "on-click": "~/.config/teto/bin/teto-som",
+    "on-click-right": "playerctl play-pause"
+  },
 
   "clock": {
     "locale": "pt_BR.UTF-8",

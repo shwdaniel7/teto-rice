@@ -32,7 +32,8 @@ case "${1:-ajuda}" in
   musica|m) musica ;;
   diz) shift; desenha talk "${O}$*" ;;
   wall|w) shift; exec "$T/bin/teto-wall" "${1:-menu}" ;;
+  natal) shift; exec "$T/bin/teto-natal" "$@" ;;
   atualizar) nix-build "$T/ferramentas.nix" -o "$HOME/.local/share/teto-ferramentas" ;;
   *) desenha happy "${V}teto musica${Z}  ${C}sorteia uma musica dela" "${V}teto diz${Z} oi  ${C}ela fala o que voce quiser" \
-       "${V}teto wall${Z}    ${C}escolhe o wallpaper" "${V}teto atualizar${Z}  ${C}btop, cava e afins" ;;
+       "${V}teto wall${Z}    ${C}escolhe o wallpaper" "${V}teto natal${Z}   ${C}feliz natal" "${V}teto atualizar${Z}  ${C}btop, cava e afins" ;;
 esac
